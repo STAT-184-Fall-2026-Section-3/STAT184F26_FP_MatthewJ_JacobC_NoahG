@@ -30,7 +30,7 @@ I've provided the project guidelines as a checklist in this README. This means t
   - [x] The owner of the repo should be `Stat184-Fall-2026-Section-3`. 
 - [x] Make sure that each team member has access to the repo.
 - [ ] Come up with a topic and set of research questions your team will explore.
-- [ ] Complete and submit your group's teamwork contract (available on Nov. 30th)
+- [x] Complete and submit your group's teamwork contract (available on Nov. 30th)
 - [ ] Make a plan for your work. You should get your data sources and initial work plan approved by the end of class on Friday, Dec. 4.
 - [ ] Locate appropriate data sources for your project.
   - [ ] Your main data source may __not__ be one that we used in class, nor be found in any R package, nor posted on Kaggle.com with accompanying analysis. Check out the following sources for inspiration:
