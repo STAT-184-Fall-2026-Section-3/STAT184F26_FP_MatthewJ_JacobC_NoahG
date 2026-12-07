@@ -3,4 +3,4 @@ How attendance affects the score
 How home-field advantage helps (home point differential)
 How the week affects attendance (in the visualization, also associate whether the home team won)
 
-Does a bigger crowd make home-field advantage stronger, and does that change for night games or ranked matchups? ****
+**** Does a bigger crowd make home-field advantage stronger, and does that change for night games or ranked matchups? ****
