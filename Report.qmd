@@ -26,3 +26,17 @@ scores_raw <- read_excel("Data/Data set 2 of 2.xlsx")
 games_full <- games_raw %>%
   inner_join(scores_raw, by = "Game ID")
 ```
+
+```{r}
+# Create Ranked and Unranked
+games_full <- games_full %>%
+  mutate(
+    ranked_game =
+      if_else(
+        !is.na(Rank_Away) |
+        !is.na(Rank_Home),
+        "Ranked",
+        "Unranked"
+      )
+  )
+```
