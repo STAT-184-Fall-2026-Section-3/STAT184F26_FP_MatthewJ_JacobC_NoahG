@@ -82,7 +82,7 @@ games_full <- games_full %>%
     kickoff_hour = hour(time_et),
     
     game_time = if_else(
-      kickoff_hour >= 18,
+      kickoff_hour >= 16.5,
       "Night",
       "Day"
     )
