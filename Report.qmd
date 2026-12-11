@@ -62,7 +62,7 @@ games_full <- games %>%
 ```
 
 ```{r}
-# Create Ranked and Unranked
+# Create Ranked and Unranked Identifyers
 games_full <- games_full %>%
   mutate(
     ranked_game =
@@ -76,6 +76,7 @@ games_full <- games_full %>%
 ```
 
 ```{r}
+# Create Day and Night Identifyers
 games_full <- games_full %>%
   mutate(
     kickoff_hour = hour(time_et),
