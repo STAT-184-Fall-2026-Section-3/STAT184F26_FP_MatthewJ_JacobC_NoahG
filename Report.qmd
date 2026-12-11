@@ -28,6 +28,36 @@ games_full <- games_raw %>%
 ```
 
 ```{r}
+# Clean data set 1 (game info) ----
+games <- games_raw %>%
+  rename(
+    season     = Season,
+    week       = Week,
+    date       = Date,
+    time_et    = Time_ET,
+    game_type  = Game_Type,
+    away       = Away,
+    home       = Home,
+    rank_away  = Rank_Away,
+    rank_home  = Rank_Home,
+    attendance = Attendance
+  )
+
+# Clean data set 2 (scores) ----
+scores <- scores_raw %>%
+  rename(
+    away_team  = `Away team`,
+    home_team  = `Home team`,
+    score_away = Score_Away,
+    score_home = Score_Home
+  ) %>%
+  mutate(
+    away_team = str_trim(away_team),
+    home_team = str_trim(home_team)
+  )
+```
+
+```{r}
 # Create Ranked and Unranked
 games_full <- games_full %>%
   mutate(
