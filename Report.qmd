@@ -25,6 +25,7 @@ scores_raw <- read_excel("Data/Data set 2 of 2.xlsx")
 # Clean data set 1 (game info) ----
 games <- games_raw %>%
   rename(
+    game_id    = `Game ID`,
     season     = Season,
     week       = Week,
     date       = Date,
@@ -40,10 +41,12 @@ games <- games_raw %>%
 # Clean data set 2 (scores) ----
 scores <- scores_raw %>%
   rename(
+    game_id    = `Game ID`,
     away_team  = `Away team`,
     home_team  = `Home team`,
     score_away = Score_Away,
-    score_home = Score_Home
+    score_home = Score_Home,
+    home_score_differential = `Home score diferential`
   ) %>%
   mutate(
     away_team = str_trim(away_team),
@@ -54,7 +57,7 @@ scores <- scores_raw %>%
 ```{r}
 # Merge the two data sets by Game ID
 games_full <- games %>%
-  inner_join(scores, by = "Game ID")
+  inner_join(scores, by = "game_id")
 ```
 
 ```{r}
