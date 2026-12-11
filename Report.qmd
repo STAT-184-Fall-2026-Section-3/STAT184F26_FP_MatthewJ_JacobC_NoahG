@@ -22,12 +22,6 @@ scores_raw <- read_excel("Data/Data set 2 of 2.xlsx")
 ```
 
 ```{r}
-# Merge the two data sets by Game ID
-games_full <- games_raw %>%
-  inner_join(scores_raw, by = "Game ID")
-```
-
-```{r}
 # Clean data set 1 (game info) ----
 games <- games_raw %>%
   rename(
@@ -58,13 +52,19 @@ scores <- scores_raw %>%
 ```
 
 ```{r}
+# Merge the two data sets by Game ID
+games_full <- games %>%
+  inner_join(scores, by = "Game ID")
+```
+
+```{r}
 # Create Ranked and Unranked
 games_full <- games_full %>%
   mutate(
     ranked_game =
       if_else(
-        !is.na(Rank_Away) |
-        !is.na(Rank_Home),
+        !is.na(rank_away) |
+        !is.na(rank_home),
         "Ranked",
         "Unranked"
       )
