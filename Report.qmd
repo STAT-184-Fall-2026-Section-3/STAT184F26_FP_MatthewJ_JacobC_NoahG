@@ -88,3 +88,31 @@ games_full <- games_full %>%
     )
   )
 ```
+
+```{r}
+# Remove any instances where attendance is marked as NA
+games_clean <- games_full %>%
+  filter(!is.na(attendance))
+```
+
+```{r}
+# Exploratory Data Analysis
+
+# Description of attendance statistics
+games_clean %>%
+  summarize(
+    min_attendance = min(attendance),
+    mean_attendance = mean(attendance),
+    median_attendance = median(attendance),
+    max_attendance = max(attendance)
+  )
+
+# Description of home score differential statistics
+games_clean %>%
+  summarize(
+    min_diff = min(home_score_differential),
+    mean_diff = mean(home_score_differential),
+    median_diff = median(home_score_differential),
+    max_diff = max(home_score_differential)
+  )
+```
