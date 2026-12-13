@@ -116,3 +116,21 @@ games_clean %>%
     max_diff = max(home_score_differential)
   )
 ```
+
+```{r}
+# Initial Basic Visualization
+ggplot(
+  games_clean,
+  aes(
+    x = attendance,
+    y = home_score_differential
+  )
+) +
+  geom_point(alpha = 0.3) + 
+  geom_smooth(method = "lm") +
+  labs(
+    title = "Attendance vs Home Team Score Differential",
+    x = "Attendance",
+    y = "Home Score Differential"
+  )
+```
