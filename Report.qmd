@@ -1,11 +1,30 @@
 ---
-title: "How Attendence Impacts CFB Outcomes"
+title: "How Attendance Impacts CFB Outcomes"
 subtitle: "Stat184 Final Project"
 author: "Matthew J, Noah G, Jacob C"
 format: pdf
 editor: visual
-echo: False
+execute:
+  echo: false
+  message: false
+  warning: false
 ---
+
+## Introduction
+
+Home-field advantage is one of the most talked-about factors in college football, and the crowd is often given credit for it. This project asks: **does a larger crowd increase home-field advantage?** We also check whether that effect is stronger in **ranked matchups**, where at least one team is ranked, and whether it differs between **day games** (kickoff before 5 PM ET) and **night games** (kickoff at 5 PM ET or later).
+
+We measure home-field advantage with the **home score differential**, which is the home team's points minus the away team's points. A positive value means the home team won.
+
+## Data
+
+Both data sets come from Kaggle and are joined by a shared Game ID, so each row is one game.
+
+**Data set 1 (game information)** has one row per game, with the season, week, date, kickoff time (ET), game type (regular season or postseason), the home and away teams, each team's ranking if it was ranked, and the attendance.
+
+**Data set 2 (scores)** has one row per game, with the home and away teams, each team's final score, and the home score differential.
+
+We removed games with no recorded attendance. We then labeled each game as Ranked or Unranked, and as Day or Night based on its kickoff time.
 
 ```{r}
 # Load Packages
@@ -96,6 +115,8 @@ games_clean <- games_full %>%
 ```
 
 ```{r}
+#| include: false
+
 # Exploratory Data Analysis
 
 # Description of attendance statistics
@@ -117,20 +138,95 @@ games_clean %>%
   )
 ```
 
+
 ```{r}
-# Initial Basic Visualization
-ggplot(
-  games_clean,
-  aes(
-    x = attendance,
-    y = home_score_differential
+# summary table 
+summary_table <- tibble(
+  Statistic = c(
+    "Number of games",
+    "Mean attendance",
+    "Mean home score differential",
+    "Ranked games",
+    "Unranked games",
+    "Day games (before 5 PM)",
+    "Night games (5 PM or later)"
+  ),
+  Value = c(
+    nrow(games_clean),
+    round(mean(games_clean$attendance)),
+    round(mean(games_clean$home_score_differential), 2),
+    sum(games_clean$ranked_game == "Ranked"),
+    sum(games_clean$ranked_game == "Unranked"),
+    sum(games_clean$game_time == "Day"),
+    sum(games_clean$game_time == "Night")
   )
-) +
-  geom_point(alpha = 0.3) + 
-  geom_smooth(method = "lm") +
-  labs(
-    title = "Attendance vs Home Team Score Differential",
-    x = "Attendance",
-    y = "Home Score Differential"
-  )
+)
+
+kable(summary_table, caption = "Summary of Games")
 ```
+
+```{r}
+#visualizations 
+#| results: asis
+plot_and_model <- function(group) {
+  df <- games_clean %>% filter(ranked_game == group)
+
+  p <- ggplot(df, aes(x = attendance, y = home_score_differential, color = game_time)) +
+    geom_point(alpha = 0.3) +
+    geom_smooth(method = "lm", se = FALSE) +
+    scale_color_manual(values = c("Day" = "#E69F00", "Night" = "#0072B2")) +
+    labs(
+      title = paste("Attendance vs Home Score Differential:", group, "Games"),
+      x = "Attendance",
+      y = "Home Score Differential",
+      color = "Kickoff"
+    ) +
+    theme(legend.position = "bottom")
+  print(p)
+  cat("\n\n")
+
+  for (t in c("Day", "Night")) {
+    fit <- coef(lm(home_score_differential ~ attendance,
+                   data = filter(df, game_time == t)))
+    cat(paste0("**", t, ":** Home Score Differential = ",
+               round(fit[1], 2), " + ",
+               signif(fit[2], 3), " × Attendance\n\n"))
+  }
+}
+
+plot_and_model("Unranked")
+plot_and_model("Ranked")
+```
+
+```{r}
+#| include: false
+per10k <- function(group, time) {
+  fit <- lm(home_score_differential ~ attendance,
+            data = filter(games_clean, ranked_game == group, game_time == time))
+  round(coef(fit)[2] * 10000, 2)
+}
+ud <- per10k("Unranked", "Day");  un <- per10k("Unranked", "Night")
+rd <- per10k("Ranked", "Day");    rn <- per10k("Ranked", "Night")
+avg_diff <- round(mean(games_clean$home_score_differential), 1)
+```
+
+## What the Visualizations Show
+
+Each dot is one game. It's placed by how many fans attended (left to right) and by how much the home team won or lost by (up and down). Dots above zero are home wins, and dots below zero are home losses. Orange dots are day games and blue dots are night games. Each line shows the overall trend for that color: a line that rises to the right means bigger crowds tend to go with bigger home wins.
+
+The first plot shows games where neither team was ranked. The second shows games where at least one team was ranked.
+
+Across all games, home teams won by an average of `r avg_diff` points, so home-field advantage clearly exists.
+
+## What the Regression Means
+
+The equation under each plot is the trend line written as a formula. The starting number is the expected home margin with an empty stadium. The number multiplied by attendance is how much that margin grows for each additional fan. One fan barely matters, so it helps to think in groups of 10,000 fans:
+
+- **Unranked day games:** about `r ud` more points of home advantage per 10,000 fans
+- **Unranked night games:** about `r un` points per 10,000 fans
+- **Ranked day games:** about `r rd` points per 10,000 fans
+- **Ranked night games:** about `r rn` points per 10,000 fans
+
+If the night numbers are larger than the day numbers, crowds seem to matter more under the lights. If the ranked numbers are larger than the unranked ones, crowds matter more in big games.
+
+Keep in mind that this shows a pattern, not proof that crowds cause wins. Schools with huge stadiums also tend to have stronger programs, which could explain part of the trend.
