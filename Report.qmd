@@ -183,6 +183,16 @@ ggplot(
 ```
 
 ```{r}
+#| results: asis
+# Overall regression line
+overall_fit <- coef(lm(home_score_differential ~ attendance, data = games_clean))
+
+cat(paste0("**All games:** Home Score Differential = ",
+           round(overall_fit[1], 2), " + ",
+           signif(overall_fit[2], 3), " × Attendance\n\n"))
+```
+
+```{r}
 # Ranked and Unranked visualizations 
 #| results: asis
 plot_and_model <- function(group) {
@@ -230,6 +240,7 @@ per10k <- function(group, time) {
 ud <- per10k("Unranked", "Day");  un <- per10k("Unranked", "Night")
 rd <- per10k("Ranked", "Day");    rn <- per10k("Ranked", "Night")
 avg_diff <- round(mean(games_clean$home_score_differential), 1)
+overall <- round(coef(lm(home_score_differential ~ attendance, data = games_clean))[2] * 10000, 2)
 ```
 
 ## What the Visualizations Show
@@ -242,8 +253,9 @@ Across all games, home teams won by an average of `r avg_diff` points, so home-f
 
 ## What the Regression Means
 
-The equation under each plot is the trend line written as a formula. The starting number is the expected home margin with an empty stadium. The number multiplied by attendance is how much that margin grows for each additional fan. One fan barely matters, so it helps to think in groups of 10,000 fans:
+The equation under each plot is the trend line written as a formula. The starting number is the expected home margin with an empty stadium. The number multiplied by attendance is how much that margin grows for each additional fan. One fan barely matters, so it helps to think in groups of 10,000 fans: 
 
+- **All games (first plot):** about `r overall` more points of home advantage per 10,000 fans
 - **Unranked day games:** about `r ud` more points of home advantage per 10,000 fans
 - **Unranked night games:** about `r un` points per 10,000 fans
 - **Ranked day games:** about `r rd` points per 10,000 fans
