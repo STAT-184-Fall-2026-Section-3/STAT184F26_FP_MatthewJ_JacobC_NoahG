@@ -165,7 +165,25 @@ kable(summary_table, caption = "Summary of Games")
 ```
 
 ```{r}
-#visualizations 
+# Overall Attendance v Home Score Differential Visualization
+ggplot(
+  games_clean,
+  aes(x = attendance, y = home_score_differential)
+) +
+  geom_point(alpha = 0.3, color = "#0072B2") +
+  geom_smooth(method = "lm", se = FALSE, color = "black") +
+  scale_x_continuous(limits = c(0, 112000)) +
+  scale_y_continuous(limits = c(-80, 80)) +
+  labs(
+    title = "Attendance vs Home Score Differential",
+    x = "Attendance",
+    y = "Home Score Differential") +
+  theme(plot.margin = margin(5.5, 15, 5.5, 5.5))
+  
+```
+
+```{r}
+# Ranked and Unranked visualizations 
 #| results: asis
 plot_and_model <- function(group) {
   df <- games_clean %>% filter(ranked_game == group)
