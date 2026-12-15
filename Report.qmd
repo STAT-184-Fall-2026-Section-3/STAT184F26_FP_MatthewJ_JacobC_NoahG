@@ -33,6 +33,7 @@ library(readxl)
 library(knitr)
 library(broom)
 library(lubridate)
+library(kableExtra)
 ```
 
 ```{r}
@@ -137,7 +138,7 @@ games_clean %>%
     max_diff = max(home_score_differential)
   )
 ```
-
+## Summary Staistics
 ```{r}
 # summary table 
 summary_table <- tibble(
@@ -163,7 +164,7 @@ summary_table <- tibble(
 
 kable(summary_table, caption = "Summary of Games")
 ```
-
+## Visualizations and Regressions
 ```{r}
 # Overall Attendance v Home Score Differential Visualization
 ggplot(
@@ -264,3 +265,51 @@ The equation under each plot is the trend line written as a formula. The startin
 If the night numbers are larger than the day numbers, crowds seem to matter more under the lights. If the ranked numbers are larger than the unranked ones, crowds matter more in big games.
 
 Keep in mind that this shows a pattern, not proof that crowds cause wins. Schools with huge stadiums also tend to have stronger programs, which could explain part of the trend.
+
+## Relative Frequency Table
+
+```{r}
+# Relative frequency table: attendance vs home score differential
+diff_lows <- seq(-50, 40, by = 10)
+
+freq_data <- games_clean %>%
+  mutate(
+    attendance_group = cut(attendance,
+                           breaks = seq(0, 120000, by = 15000),
+                           labels = paste0(seq(0, 105, 15), "-", seq(15, 120, 15), "k"),
+                           right = FALSE),
+    diff_group = cut(home_score_differential,
+                     breaks = c(-Inf, seq(-50, 50, by = 10), Inf),
+                     labels = c("Lost by 51+",
+                                paste(diff_lows, "to", diff_lows + 9),
+                                "Won by 50+"),
+                     right = FALSE)
+  )
+
+freq_table <- table(freq_data$diff_group, freq_data$attendance_group)
+rel_freq <- round(prop.table(freq_table) * 100, 1)
+
+rel_freq <- prop.table(freq_table) * 100
+
+# Put the biggest home wins on top
+rel_freq <- rel_freq[nrow(rel_freq):1, ]
+
+# Blank if no games, "<0.1%" if it rounds to 0, otherwise the percent
+pct_table <- as.data.frame.matrix(rel_freq)
+pct_table[] <- lapply(pct_table, function(x)
+  ifelse(x == 0, "",
+         ifelse(x < 0.05, "<0.1%", sprintf("%.1f%%", x))))
+
+kbl(pct_table,
+    caption = "Percent of Games by Home Score Differential (rows) and Attendance (columns)",
+    align = "c", vline = "|", linesep = "\\hline", booktabs = FALSE) %>%
+  kable_styling(latex_options = c("striped", "hold_position"))
+```
+
+## What the Relative Frequency Table Shows
+
+This table sorts every game into two groups at once: how many fans attended (columns, in groups of 10,000) and how much the home team won or lost by (rows, in groups of 5 points). Each cell gives the percent of all games that fall into that combination, so the whole table adds up to 100%.
+
+Rows with positive numbers are home wins, and rows with negative numbers are home losses. For example, the cell in the [5,10) row and the [50000,60000) column is the percent of all games where the home team won by 5 to 9 points in front of 50,000 to 59,999 fans.
+
+Most games fall in the smaller attendance columns, because most college stadiums hold fewer than 60,000 fans. As you move right into the larger crowds, more of each column sits in the positive rows. This shows the same pattern as the scatter plots: bigger crowds tend to go with bigger home wins.
