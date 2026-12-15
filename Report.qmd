@@ -18,31 +18,64 @@ We measure home-field advantage with the **home score differential**, which is t
 
 ## Data
 
-Both data sets come from Kaggle and are joined by a shared Game ID, so each row is one game.
+### Provenance
+
+Our data come from the Kaggle data set *College Football Game Stats \| 2002 to January 2026*, posted by the Kaggle user cviaxmiwnptr (2026). The poster collected the statistics from ESPN's team stats pages and shared them under a CC0 (public domain) license. The data set includes every game that involved an FBS (Division I-A) team from the 2002 season through the 2025-26 bowl season, and the poster standardized team names so each school is always spelled the same way. The Kaggle page does not state a purpose beyond sharing these game statistics. Each case is one game.
+
+We kept the 2021 through 2025 seasons (August 28, 2021 to January 19, 2026), including both regular season and postseason games, and only the columns we needed.
+
+To practice joining data frames, we split the spreadsheet into two data sets that share a Game ID column, so each game appears once in each data set:
 
 **Data set 1 (game information)** has one row per game, with the season, week, date, kickoff time (ET), game type (regular season or postseason), the home and away teams, each team's ranking if it was ranked, and the attendance.
 
 **Data set 2 (scores)** has one row per game, with the home and away teams, each team's final score, and the home score differential.
 
-We removed games with no recorded attendance. We then labeled each game as Ranked or Unranked, and as Day or Night based on its kickoff time.
+We joined the two data sets by Game ID and removed games with no recorded attendance. @tbl-summary shows how many games were left. We did all of our work in R (R Core Team, 2025) using the tidyverse (Wickham et al., 2019), readxl (Wickham & Bryan, 2025), lubridate (Grolemund & Wickham, 2011), knitr (Xie, 2025), and kableExtra (Zhu, 2024) packages.
+
+### Attributes
+
+Our analysis focuses on four attributes:
+
+- **Attendance**: the number of fans at the game. This comes from data set 1.
+- **Home score differential**: the home team's points minus the away team's points. This comes from data set 2.
+- **Ranked or Unranked**: we created this attribute. A game is Ranked if at least one team had a ranking in data set 1.
+- **Day or Night**: we created this attribute from the kickoff time in data set 1. Games that kick off at 5 PM ET or later are Night games, and earlier games are Day games.
+
+### FAIR and CARE Principles
+
+Our data meet the FAIR Principles in these ways:
+
+- **Findable**: both data files are stored in the Data folder of our GitHub repository next to this report, and the original source is listed in our References.
+- **Accessible**: the files are standard Excel spreadsheets that anyone with access to our repository can open in Excel or read into R with the readxl package.
+- **Interoperable**: the data are tidy. Each row is one game, each column is one attribute, and the shared Game ID column lets the two data sets be joined.
+- **Reusable**: the Code Appendix shows every step from the raw files to each table and figure, so anyone can repeat or extend our analysis. The original data set is in the public domain (CC0), so anyone may reuse it.
+
+The CARE Principles are meant to protect data about Indigenous peoples and communities. Our data describe public college football games and teams, not individual people or communities, and they contain no personal information, so the CARE Principles do not directly apply.
 
 ```{r}
+#| label: load-packages
+
+# Style guide: Tidyverse Style Guide (https://style.tidyverse.org/)
+
 # Load Packages
 library(tidyverse)
 library(readxl)
 library(knitr)
-library(broom)
 library(lubridate)
 library(kableExtra)
 ```
 
 ```{r}
+#| label: import-data
+
 # Import Both Data Sets
 games_raw <- read_excel("Data/Data set 1 of 2.xlsx")
 scores_raw <- read_excel("Data/Data set 2 of 2.xlsx")
 ```
 
 ```{r}
+#| label: clean-data
+
 # Clean data set 1 (game info) ----
 games <- games_raw %>%
   rename(
@@ -68,54 +101,59 @@ scores <- scores_raw %>%
     score_away = Score_Away,
     score_home = Score_Home,
     home_score_differential = `Home score diferential`
-  ) %>%
-  mutate(
-    away_team = str_trim(away_team),
-    home_team = str_trim(home_team)
   )
 ```
 
 ```{r}
+#| label: join-data
+
 # Merge the two data sets by Game ID
 games_full <- games %>%
   inner_join(scores, by = "game_id")
 ```
 
 ```{r}
-# Create Ranked and Unranked Identifiers
-games_full <- games_full %>%
-  mutate(
-    ranked_game =
-      if_else(
-        !is.na(rank_away) |
-        !is.na(rank_home),
-        "Ranked",
-        "Unranked"
-      )
-  )
-```
+#| label: ranked-identifier
 
-```{r}
-# Create Day and Night Identifiers
+# Create Ranked and Unranked Identifiers
+# A game is ranked if at least one team has a ranking
 games_full <- games_full %>%
   mutate(
-    kickoff_hour = hour(time_et),
-    
-    game_time = if_else(
-      kickoff_hour >= 16.5,
-      "Night",
-      "Day"
+    is_ranked = !is.na(rank_away) | !is.na(rank_home),
+    ranked_game = recode_values(
+      is_ranked,
+      TRUE ~ "Ranked",
+      FALSE ~ "Unranked"
     )
   )
 ```
 
 ```{r}
+#| label: day-night-identifier
+
+# Create Day and Night Identifiers
+# Kickoff hour 17 (5 PM ET) or later is a night game
+games_full <- games_full %>%
+  mutate(
+    kickoff_hour = hour(time_et),
+    game_time = recode_values(
+      kickoff_hour >= 17,
+      TRUE ~ "Night",
+      FALSE ~ "Day"
+    )
+  )
+```
+
+```{r}
+#| label: remove-missing
+
 # Remove any instances where attendance is marked as NA
 games_clean <- games_full %>%
   filter(!is.na(attendance))
 ```
 
 ```{r}
+#| label: eda-statistics
 #| include: false
 
 # Exploratory Data Analysis
@@ -138,34 +176,64 @@ games_clean %>%
     max_diff = max(home_score_differential)
   )
 ```
-## Summary Staistics
-```{r}
-# summary table 
-summary_table <- tibble(
-  Statistic = c(
-    "Number of games",
-    "Mean attendance",
-    "Mean home score differential",
-    "Ranked games",
-    "Unranked games",
-    "Day games (before 5 PM)",
-    "Night games (5 PM or later)"
-  ),
-  Value = c(
-    nrow(games_clean),
-    round(mean(games_clean$attendance)),
-    round(mean(games_clean$home_score_differential), 2),
-    sum(games_clean$ranked_game == "Ranked"),
-    sum(games_clean$ranked_game == "Unranked"),
-    sum(games_clean$game_time == "Day"),
-    sum(games_clean$game_time == "Night")
-  )
-)
 
-kable(summary_table, caption = "Summary of Games")
-```
-## Visualizations and Regressions
+## Summary Statistics
+
+After removing the `r nrow(games_full) - nrow(games_clean)` games with no recorded attendance, our analysis uses `r nrow(games_clean)` games. @tbl-summary gives the number of games, the mean attendance and the mean home score differential for all games, for ranked and unranked games, and for day and night games. Day games kick off before 5 PM ET and night games kick off at 5 PM ET or later.
+
 ```{r}
+#| label: tbl-summary
+#| tbl-cap: "Summary of Games"
+
+# Summary statistics for all games, then by ranking and by kickoff time
+all_stats <- games_clean %>%
+  summarize(
+    games = n(),
+    mean_attendance = mean(attendance),
+    mean_diff = mean(home_score_differential)
+  ) %>%
+  mutate(group = "All games")
+
+rank_stats <- games_clean %>%
+  group_by(ranked_game) %>%
+  summarize(
+    games = n(),
+    mean_attendance = mean(attendance),
+    mean_diff = mean(home_score_differential)
+  ) %>%
+  mutate(group = paste(ranked_game, "games"))
+
+time_stats <- games_clean %>%
+  group_by(game_time) %>%
+  summarize(
+    games = n(),
+    mean_attendance = mean(attendance),
+    mean_diff = mean(home_score_differential)
+  ) %>%
+  mutate(group = paste(game_time, "games"))
+
+# Stack the three summaries into one table
+summary_table <- bind_rows(all_stats, rank_stats, time_stats) %>%
+  select(group, games, mean_attendance, mean_diff)
+
+kable(
+  summary_table,
+  digits = c(0, 0, 0, 2),
+  col.names = c(
+    "Group", "Games", "Mean attendance", "Mean home score differential"
+  ),
+  align = c("l", "c", "c", "c")
+)
+```
+
+## Visualizations
+
+```{r}
+#| label: fig-overall
+#| fig-pos: "H"
+#| fig-cap: "Attendance and home score differential for every game, with the line of best fit."
+#| fig-alt: "Scatter plot of about 4,400 games. Points spread widely above and below zero at every crowd size, and the black trend line rises slowly from left to right."
+
 # Overall Attendance v Home Score Differential Visualization
 ggplot(
   games_clean,
@@ -178,28 +246,39 @@ ggplot(
   labs(
     title = "Attendance vs Home Score Differential",
     x = "Attendance",
-    y = "Home Score Differential") +
-  theme(plot.margin = margin(5.5, 15, 5.5, 5.5))
-  
+    y = "Home Score Differential"
+  )
 ```
 
 ```{r}
-#| results: asis
-# Overall regression line
-overall_fit <- coef(lm(home_score_differential ~ attendance, data = games_clean))
+#| label: crowd-groups
 
-cat(paste0("**All games:** Home Score Differential = ",
-           round(overall_fit[1], 2), " + ",
-           signif(overall_fit[2], 3), " × Attendance\n\n"))
+# Function that labels an attendance with its 15,000-fan group
+label_crowd <- function(attendance) {
+  low <- floor(attendance / 15000) * 15
+  return(paste0(low, "-", low + 15, "k"))
+}
+
+# Order of the attendance groups, smallest crowds first
+crowd_levels <- paste0(seq(0, 105, by = 15), "-", seq(15, 120, by = 15), "k")
+
+# Add the attendance group to each game
+games_grouped <- games_clean %>%
+  mutate(crowd_group = factor(label_crowd(attendance), levels = crowd_levels))
 ```
 
 ```{r}
-# Ranked and Unranked visualizations 
-#| results: asis
-plot_and_model <- function(group) {
-  df <- games_clean %>% filter(ranked_game == group)
+#| label: plot-function
 
-  p <- ggplot(df, aes(x = attendance, y = home_score_differential, color = game_time)) +
+# Function that draws the day/night plot for one group of games
+plot_group <- function(group) {
+  group_data <- games_clean %>%
+    filter(ranked_game == group)
+
+  ggplot(
+    group_data,
+    aes(x = attendance, y = home_score_differential, color = game_time)
+  ) +
     geom_point(alpha = 0.3) +
     geom_smooth(method = "lm", se = FALSE) +
     scale_x_continuous(limits = c(0, 112000)) +
@@ -211,56 +290,105 @@ plot_and_model <- function(group) {
       y = "Home Score Differential",
       color = "Kickoff"
     ) +
-    theme(
-      legend.position = "bottom",
-      plot.margin = margin(5.5, 15, 5.5, 5.5)
-      )
-  print(p)
-  cat("\n\n")
-
-  for (t in c("Day", "Night")) {
-    fit <- coef(lm(home_score_differential ~ attendance,
-                   data = filter(df, game_time == t)))
-    cat(paste0("**", t, ":** Home Score Differential = ",
-               round(fit[1], 2), " + ",
-               signif(fit[2], 3), " × Attendance\n\n"))
-  }
+    theme(legend.position = "bottom")
 }
-
-plot_and_model("Unranked")
-plot_and_model("Ranked")
 ```
 
 ```{r}
-#| include: false
-per10k <- function(group, time) {
-  fit <- lm(home_score_differential ~ attendance,
-            data = filter(games_clean, ranked_game == group, game_time == time))
-  round(coef(fit)[2] * 10000, 2)
-}
-ud <- per10k("Unranked", "Day");  un <- per10k("Unranked", "Night")
-rd <- per10k("Ranked", "Day");    rn <- per10k("Ranked", "Night")
-avg_diff <- round(mean(games_clean$home_score_differential), 1)
-overall <- round(coef(lm(home_score_differential ~ attendance, data = games_clean))[2] * 10000, 2)
+#| label: fig-unranked
+#| fig-pos: "H"
+#| fig-cap: "Attendance and home score differential for games where neither team was ranked, split by day and night kickoffs."
+#| fig-alt: "Scatter plot of unranked games with orange points for day games and blue points for night games. Both trend lines rise slightly from left to right, and the night line is a little steeper."
+
+# Plot the games where neither team was ranked
+plot_group("Unranked")
+```
+
+```{r}
+#| label: fig-ranked
+#| fig-pos: "H"
+#| fig-cap: "Attendance and home score differential for games where at least one team was ranked, split by day and night kickoffs."
+#| fig-alt: "Scatter plot of ranked games with orange points for day games and blue points for night games. Both trend lines rise from left to right and start below zero for small crowds."
+
+# Plot the games where at least one team was ranked
+plot_group("Ranked")
 ```
 
 ## What the Visualizations Show
 
-Each dot is one game. It's placed by how many fans attended (left to right) and by how much the home team won or lost by (up and down). Dots above zero are home wins, and dots below zero are home losses. Orange dots are day games and blue dots are night games. Each line shows the overall trend for that color: a line that rises to the right means bigger crowds tend to go with bigger home wins.
+Each dot is one game. It's placed by how many fans attended (left to right) and by how much the home team won or lost by (up and down). Dots above zero are home wins, and dots below zero are home losses. Each line shows the overall trend: a line that rises to the right means bigger crowds tend to go with bigger home wins.
 
-The first plot shows games where neither team was ranked. The second shows games where at least one team was ranked.
+@fig-overall shows every game together. @fig-unranked shows games where neither team was ranked, and @fig-ranked shows games where at least one team was ranked. In these two plots, orange dots are day games and blue dots are night games.
 
-Across all games, home teams won by an average of `r avg_diff` points, so home-field advantage clearly exists.
+The mean home score differential in @tbl-summary is positive, so home teams win by more than they lose by on average, and home-field advantage clearly exists.
 
 ## What the Regression Means
 
-The equation under each plot is the trend line written as a formula. The starting number is the expected home margin with an empty stadium. The number multiplied by attendance is how much that margin grows for each additional fan. One fan barely matters, so it helps to think in groups of 10,000 fans: 
+```{r}
+#| label: fit-lines
 
-- **All games (first plot):** about `r overall` more points of home advantage per 10,000 fans
-- **Unranked day games:** about `r ud` more points of home advantage per 10,000 fans
-- **Unranked night games:** about `r un` points per 10,000 fans
-- **Ranked day games:** about `r rd` points per 10,000 fans
-- **Ranked night games:** about `r rn` points per 10,000 fans
+# Function that fits the line of best fit for one set of games
+# and returns its intercept and slope
+fit_line <- function(group_data) {
+  line_model <- lm(
+    formula = home_score_differential ~ attendance,
+    data = group_data
+  )
+  line_output <- summary(line_model)
+  return(line_output$coefficients[, "Estimate"])
+}
+
+all_line <- fit_line(games_clean)
+unranked_day_line <- fit_line(
+  filter(games_clean, ranked_game == "Unranked", game_time == "Day")
+)
+unranked_night_line <- fit_line(
+  filter(games_clean, ranked_game == "Unranked", game_time == "Night")
+)
+ranked_day_line <- fit_line(
+  filter(games_clean, ranked_game == "Ranked", game_time == "Day")
+)
+ranked_night_line <- fit_line(
+  filter(games_clean, ranked_game == "Ranked", game_time == "Night")
+)
+
+# Put the intercepts and slopes into one data frame
+lines_table <- data.frame(
+  games = c(
+    "All games",
+    "Unranked day games",
+    "Unranked night games",
+    "Ranked day games",
+    "Ranked night games"
+  ),
+  intercept = c(
+    all_line[1], unranked_day_line[1], unranked_night_line[1],
+    ranked_day_line[1], ranked_night_line[1]
+  ),
+  slope = c(
+    all_line[2], unranked_day_line[2], unranked_night_line[2],
+    ranked_day_line[2], ranked_night_line[2]
+  )
+) %>%
+  mutate(per_10k = slope * 10000)
+```
+
+Each trend line in the plots can be written as a formula: Home Score Differential = Intercept + Slope × Attendance. @tbl-lines lists the intercept and slope for each line. The intercept is the expected home margin with an empty stadium. The slope is how much that margin grows for each additional fan. One fan barely matters, so the last column shows the change for every 10,000 fans.
+
+```{r}
+#| label: tbl-lines
+#| tbl-cap: "Lines of Best Fit for Home Score Differential by Attendance"
+
+# Table of the five lines of best fit
+kable(
+  lines_table,
+  digits = c(0, 2, 6, 2),
+  col.names = c(
+    "Games", "Intercept", "Slope (per fan)", "Points per 10,000 fans"
+  ),
+  align = c("l", "c", "c", "c")
+)
+```
 
 If the night numbers are larger than the day numbers, crowds seem to matter more under the lights. If the ranked numbers are larger than the unranked ones, crowds matter more in big games.
 
@@ -269,47 +397,97 @@ Keep in mind that this shows a pattern, not proof that crowds cause wins. School
 ## Relative Frequency Table
 
 ```{r}
-# Relative frequency table: attendance vs home score differential
-diff_lows <- seq(-50, 40, by = 10)
+#| label: frequency-functions
 
-freq_data <- games_clean %>%
+# Function that labels a home score differential with its 10-point group
+label_margin <- function(diff) {
+  if (diff >= 50) {
+    return("Won by 50+")
+  } else if (diff < -50) {
+    return("Lost by 51+")
+  } else {
+    low <- floor(diff / 10) * 10
+    return(paste(low, "to", low + 9))
+  }
+}
+
+# Function that writes a percent with one decimal place,
+# or "<0.1%" when it is too small to show
+label_percent <- function(percent) {
+  if (percent < 0.05) {
+    return("<0.1%")
+  } else {
+    tenths <- floor(percent * 10 + 0.5)
+    return(paste0(tenths %/% 10, ".", tenths %% 10, "%"))
+  }
+}
+
+# Row order for the table (biggest home wins on top)
+margin_levels <- c(
+  "Won by 50+",
+  paste(seq(40, -50, by = -10), "to", seq(49, -41, by = -10)),
+  "Lost by 51+"
+)
+```
+
+```{r}
+#| label: tbl-frequency
+#| tbl-cap: "Percent of Games by Home Score Differential (rows) and Attendance (columns)"
+
+# Relative frequency table: attendance vs home score differential
+freq_table <- games_grouped %>%
   mutate(
-    attendance_group = cut(attendance,
-                           breaks = seq(0, 120000, by = 15000),
-                           labels = paste0(seq(0, 105, 15), "-", seq(15, 120, 15), "k"),
-                           right = FALSE),
-    diff_group = cut(home_score_differential,
-                     breaks = c(-Inf, seq(-50, 50, by = 10), Inf),
-                     labels = c("Lost by 51+",
-                                paste(diff_lows, "to", diff_lows + 9),
-                                "Won by 50+"),
-                     right = FALSE)
+    margin_group = factor(
+      sapply(X = home_score_differential, FUN = label_margin),
+      levels = margin_levels
+    )
+  ) %>%
+  group_by(margin_group, crowd_group) %>%
+  summarize(games = n()) %>%
+  mutate(
+    percent = games / nrow(games_clean) * 100,
+    percent_label = sapply(X = percent, FUN = label_percent)
+  ) %>%
+  select(margin_group, crowd_group, percent_label) %>%
+  pivot_wider(
+    names_from = crowd_group,
+    values_from = percent_label,
+    values_fill = ""
   )
 
-freq_table <- table(freq_data$diff_group, freq_data$attendance_group)
-rel_freq <- round(prop.table(freq_table) * 100, 1)
-
-rel_freq <- prop.table(freq_table) * 100
-
-# Put the biggest home wins on top
-rel_freq <- rel_freq[nrow(rel_freq):1, ]
-
-# Blank if no games, "<0.1%" if it rounds to 0, otherwise the percent
-pct_table <- as.data.frame.matrix(rel_freq)
-pct_table[] <- lapply(pct_table, function(x)
-  ifelse(x == 0, "",
-         ifelse(x < 0.05, "<0.1%", sprintf("%.1f%%", x))))
-
-kbl(pct_table,
-    caption = "Percent of Games by Home Score Differential (rows) and Attendance (columns)",
-    align = "c", vline = "|", linesep = "\\hline", booktabs = FALSE) %>%
+kable(
+  freq_table,
+  col.names = c("", crowd_levels),
+  align = c("l", rep("c", 8))
+) %>%
   kable_styling(latex_options = c("striped", "hold_position"))
 ```
 
 ## What the Relative Frequency Table Shows
 
-This table sorts every game into two groups at once: how many fans attended (columns, in groups of 10,000) and how much the home team won or lost by (rows, in groups of 5 points). Each cell gives the percent of all games that fall into that combination, so the whole table adds up to 100%.
+@tbl-frequency sorts every game into two groups at once: how many fans attended (columns, in groups of 15,000) and how much the home team won or lost by (rows, in groups of 10 points). Each cell gives the percent of all games that fall into that combination, so the whole table adds up to 100%. A blank cell means no games fell into that combination.
 
-Rows with positive numbers are home wins, and rows with negative numbers are home losses. For example, the cell in the [5,10) row and the [50000,60000) column is the percent of all games where the home team won by 5 to 9 points in front of 50,000 to 59,999 fans.
+Rows with positive numbers are home wins, and rows with negative numbers are home losses. For example, the cell in the "0 to 9" row and the "45-60k" column is the percent of all games where the home team won by 0 to 9 points in front of 45,000 to 59,999 fans.
 
 Most games fall in the smaller attendance columns, because most college stadiums hold fewer than 60,000 fans. As you move right into the larger crowds, more of each column sits in the positive rows. This shows the same pattern as the scatter plots: bigger crowds tend to go with bigger home wins.
+
+## References
+
+cviaxmiwnptr. (2026). *College football game stats \| 2002 to January 2026* (Version 4) \[Data set\]. Kaggle. <https://www.kaggle.com/datasets/cviaxmiwnptr/college-football-team-stats-2002-to-january-2024>
+
+Grolemund, G., & Wickham, H. (2011). Dates and times made easy with lubridate. *Journal of Statistical Software, 40*(3), 1–25. <https://doi.org/10.18637/jss.v040.i03>
+
+R Core Team. (2025). *R: A language and environment for statistical computing*. R Foundation for Statistical Computing. <https://www.R-project.org/>
+
+Wickham, H., Averick, M., Bryan, J., Chang, W., McGowan, L. D., François, R., Grolemund, G., Hayes, A., Henry, L., Hester, J., Kuhn, M., Pedersen, T. L., Miller, E., Bache, S. M., Müller, K., Ooms, J., Robinson, D., Seidel, D. P., Spinu, V., . . . Yutani, H. (2019). Welcome to the tidyverse. *Journal of Open Source Software, 4*(43), 1686. <https://doi.org/10.21105/joss.01686>
+
+Wickham, H., & Bryan, J. (2025). *readxl: Read Excel files* \[R package\]. <https://CRAN.R-project.org/package=readxl>
+
+Xie, Y. (2025). *knitr: A general-purpose package for dynamic report generation in R* \[R package\]. <https://yihui.org/knitr/>
+
+Zhu, H. (2024). *kableExtra: Construct complex table with 'kable' and pipe syntax* \[R package\]. <https://CRAN.R-project.org/package=kableExtra>
+
+## Code Appendix
+
+```{r codeAppend, ref.label=knitr::all_labels(), echo=TRUE, eval=FALSE}
+```
