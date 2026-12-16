@@ -471,6 +471,16 @@ Rows with positive numbers are home wins, and rows with negative numbers are hom
 
 Most games fall in the smaller attendance columns, because most college stadiums hold fewer than 60,000 fans. As you move right into the larger crowds, more of each column sits in the positive rows. This shows the same pattern as the scatter plots: bigger crowds tend to go with bigger home wins.
 
+## Conclusion
+
+Our project asked whether a larger crowd increases home-field advantage in college football. Across the 4419 games we studied from the 2021 season up through the 2025 season, home teams won by 7.65 points on average, so home-field advantage is a present factor in our data. The differential of the home score also rose with the attendance of the games. The line of best fit for all games predicts about 1.57 more points of home margin for every additional 10,000 fans (@tbl-lines), and the relative frequency table shows the same pattern, with the bigger attended games sitting more often in the home-win rows. Based on this data in answer to our question, bigger crowds do tend to cause bigger home wins.
+
+Our two follow-up questions had less clear answers. For ranked games, the slopes were larger than they were for unranked games in both kickoff time groups. Ranked day and night games gained 3.16 and 2.32 points per 10,000 fans, while unranked day and night games gained only 1.46 and 2.03 points. Ranked games also had a higher mean home score differential and much larger attendance on average. This supports the idea that crowd size can matter more in bigger games. For day and night, the results point in different directions. Night games had the steeper line among unranked games, but day games had the steeper line among ranked games, night games in general though did have a higher mean home score differential overall.
+
+These results while they do describe a pattern of events, they don't really describe the cause. Attendance is closely tied to stadium size and program strength, so strong teams in large stadiums may win by more at home for reasons that have nothing to do with the crowd. We came to the conclusion that larger crowds are associated with larger home wins, and more strongly in ranked games, but we cannot conclude that the crowd itself is the only cause to the difference.
+
+Future work could build on this project in a few ways. Adding a control for team strength, or comparing each team’s own home games at different attendance levels, could help separate the crowd from the program. It would also be useful to check whether the 127 games that had no recorded attendance differ from the rest of the data. Another useful thing to check would be if years, like 2021, where covid made some stadiums have capacity limits lower than usual shows different patterns than later years
+
 ## References
 
 cviaxmiwnptr. (2026). *College football game stats \| 2002 to January 2026* (Version 4) \[Data set\]. Kaggle. <https://www.kaggle.com/datasets/cviaxmiwnptr/college-football-team-stats-2002-to-january-2024>
